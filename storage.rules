@@ -1,0 +1,43 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isValidImage() {
+      return request.resource.size < 15 * 1024 * 1024
+             && request.resource.contentType.matches('image/.*');
+    }
+
+    // Original + processed scan photos: users/{uid}/scans/{scanId}/{filename}
+    match /users/{uid}/scans/{scanId}/{fileName} {
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid) && isValidImage();
+    }
+
+    // Journal photos: users/{uid}/plants/{plantId}/{filename}
+    match /users/{uid}/plants/{plantId}/{fileName} {
+      allow read: if isOwner(uid);
+      allow write: if isOwner(uid) && isValidImage();
+    }
+
+    // Public community post images, copied server-side from a scan on publish.
+    // Publicly readable, writable only via Admin SDK (Cloud Function), never directly
+    // by a client.
+    match /public/posts/{postId}/{fileName} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // User avatars
+    match /users/{uid}/avatar/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(uid) && isValidImage();
+    }
+  }
+}

@@ -1,0 +1,21 @@
+node_modules/
+dist/
+build/
+lib/
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+# Firebase auto-generates a per-project functions env file the first time you deploy
+# (e.g. apps/functions/.env.plant-pal-ai-1abd8) — it doesn't match the patterns above,
+# so exclude it explicitly. .env.example stays tracked as the template.
+apps/functions/.env.*
+!apps/functions/.env.example
+*.log
+.firebase/
+.DS_Store
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+serviceAccountKey.json
+.firebaserc

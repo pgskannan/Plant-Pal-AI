@@ -1,0 +1,92 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ---- users/{uid} ----
+    match /users/{uid} {
+      allow read, update: if isOwner(uid);
+      // Profile doc is created client-side on first sign-in (see AuthContext.tsx) —
+      // a Cloud Function trigger was tried first but Auth triggers turned out to need
+      // either a GCIP upgrade (blocking/v2) or hit gen1/gen2 mixing issues (v1) on a
+      // fresh project, so this is created directly by the signed-in user instead. Only
+      // ever creating your OWN doc (uid must match auth.uid) keeps this safe.
+      allow create: if isOwner(uid);
+      allow delete: if false;
+
+      // ---- users/{uid}/gardens/{gardenId} ----
+      match /gardens/{gardenId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // ---- users/{uid}/plants/{plantId} ----
+      match /plants/{plantId} {
+        allow read, write: if isOwner(uid);
+
+        match /journalEntries/{entryId} {
+          allow read, write: if isOwner(uid);
+        }
+
+        match /treatments/{treatmentId} {
+          allow read, write: if isOwner(uid);
+        }
+      }
+
+      // ---- users/{uid}/notifications/{notificationId} ----
+      match /notifications/{notificationId} {
+        allow read, update: if isOwner(uid);
+        // Notifications are created server-side only (Cloud Functions use Admin SDK,
+        // which bypasses rules) — clients cannot create their own.
+        allow create, delete: if false;
+      }
+    }
+
+    // ---- scans/{scanId} ----
+    // Created by the client (status: pending), then processed by a Cloud Function
+    // (Admin SDK bypasses rules) which fills in identification/diagnosis and flips status.
+    match /scans/{scanId} {
+      allow read: if isSignedIn() && request.auth.uid == resource.data.ownerId;
+      allow create: if isSignedIn()
+                    && request.resource.data.ownerId == request.auth.uid
+                    && request.resource.data.status == 'pending';
+      allow update: if isSignedIn()
+                    && request.auth.uid == resource.data.ownerId
+                    && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
+    }
+
+    // ---- reminders/{reminderId} ----
+    match /reminders/{reminderId} {
+      allow read, delete: if isSignedIn() && request.auth.uid == resource.data.ownerId;
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn()
+                    && request.auth.uid == resource.data.ownerId
+                    && request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    // ---- posts/{postId} (community feed) ----
+    match /posts/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isSignedIn()
+                    && (request.auth.uid == resource.data.authorId
+                        // allow anyone signed in to increment flagCount when reporting
+                        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['flagCount']));
+      allow delete: if isSignedIn() && request.auth.uid == resource.data.authorId;
+
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+        allow update, delete: if isSignedIn() && request.auth.uid == resource.data.authorId;
+      }
+    }
+  }
+}

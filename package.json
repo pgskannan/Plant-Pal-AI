@@ -1,0 +1,21 @@
+{
+  "name": "plantpal-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PlantPal AI — AI-powered plant identification, diagnosis & care companion. Monorepo: PWA web client + Firebase Cloud Functions backend.",
+  "workspaces": [
+    "apps/web",
+    "apps/functions"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace apps/web",
+    "build:web": "npm run build --workspace apps/web",
+    "build:functions": "npm run build --workspace apps/functions",
+    "build": "npm run build:web && npm run build:functions",
+    "emulators": "firebase emulators:start",
+    "deploy": "firebase deploy"
+  },
+  "devDependencies": {
+    "firebase-tools": "^13.29.1"
+  }
+}
